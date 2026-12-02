@@ -2,6 +2,8 @@
 
 Site estático (HTML, CSS e JavaScript puro, sem build) que apresenta a solução **Cota no Pix** do desafio "Do Pix à cota em 60 segundos".
 
+**No ar:** https://maia-eng.github.io/cota-no-pix/ (GitHub Pages; cada push na branch `main` publica de novo em cerca de 1 minuto).
+
 ## Seções
 
 1. **Início**: proposta, botões de ação, destaque da operação em 60 s (orçamento por etapa e tempos medidos) e vídeo pitch.
@@ -31,7 +33,15 @@ python -m http.server 5173
 
 ## Publicar
 
-Como não há build, basta servir a pasta: GitHub Pages, Vercel, Netlify ou Cloudflare Pages (diretório de saída = esta pasta).
+O site é publicado pelo GitHub Pages a partir da raiz da branch `main`. Para atualizar:
+
+```powershell
+git add .
+git commit -m "Atualiza o site"
+git push
+```
+
+Como não há build, a mesma pasta também pode ir para Vercel, Netlify ou Cloudflare Pages.
 
 ## Como o simulador funciona
 
