@@ -1097,16 +1097,27 @@
     ["Vídeo", "FilmCraft + edge-tts", "Pitch 16:9 com legendas e narração pt-BR"],
   ];
 
+  const CONCEPT_CATS = ["conta", "conta", "rede", "pix", "pix", "pix", "rede", "rede", "confianca", "rede", "confianca", "confianca", "confianca", "rede"];
+  const CAT_LABEL = { conta: "Conta", pix: "Pix", rede: "Rede", confianca: "Confiança" };
+
   function renderStatic() {
-    $("#concepts").innerHTML = CONCEPTS.map(([ic, t, s, b]) => `
-      <details class="concept reveal"><summary><span class="concept__ic" aria-hidden="true">${ic}</span><span class="concept__t"><b>${esc(t)}</b><small>${esc(s)}</small></span></summary>
-      <div class="concept__body"><p>${esc(b)}</p></div></details>`).join("");
-    $("#tech").innerHTML = TECH.map(([k, t, s]) => `<div class="tech-item reveal"><span>${esc(k)}</span><b>${esc(t)}</b><small>${esc(s)}</small></div>`).join("");
+    $("#concepts").innerHTML = CONCEPTS.map(([ic, t, s, b], i) => {
+      const cat = CONCEPT_CATS[i] || "rede";
+      return `
+      <article class="concept spot reveal" data-cat="${cat}">
+        <div class="concept__top"><span class="concept__ic" aria-hidden="true">${ic}</span><span class="concept__cat">${CAT_LABEL[cat]}</span></div>
+        <h4>${esc(t)}</h4>
+        <p>${esc(s)}</p>
+        <div class="concept__more" id="cm${i}"><div><p>${esc(b)}</p></div></div>
+        <button type="button" class="concept__btn" aria-expanded="false" aria-controls="cm${i}">Saiba mais</button>
+      </article>`;
+    }).join("");
+    $("#tech").innerHTML = TECH.map(([k, t, s]) => `<div class="tech-item spot reveal"><span>${esc(k)}</span><b>${esc(t)}</b><small>${esc(s)}</small></div>`).join("");
     $("#team").innerHTML = CFG.equipe.map((m) => {
       const initials = m.nome.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
       const tag = m.github ? "a" : "div";
       const href = m.github ? ` href="${esc(m.github)}" target="_blank" rel="noopener"` : "";
-      return `<${tag} class="member reveal"${href}><span class="member__av">${esc(initials)}</span><span><b>${esc(m.nome)}</b><small>${esc(m.papel || "")}</small></span></${tag}>`;
+      return `<${tag} class="member spot reveal"${href}><span class="member__av">${esc(initials)}</span><span><b>${esc(m.nome)}</b><small>${esc(m.papel || "")}</small></span></${tag}>`;
     }).join("");
 
     const L = CFG.links;
@@ -1155,12 +1166,119 @@
   // =========================================================
   // Interações da página
   // =========================================================
+  // Troca de conteúdo com View Transitions quando o navegador suporta.
+  const transition = (fn) => {
+    if (document.startViewTransition && !reduceMotion) document.startViewTransition(fn);
+    else fn();
+  };
+
+  // Números que contam ao entrar na tela (data-count, data-decimals).
+  function countUp(el) {
+    const to = Number(el.dataset.count);
+    const dec = Number(el.dataset.decimals || 0);
+    const fmt = (v) => v.toFixed(dec).replace(".", ",");
+    if (reduceMotion) { el.textContent = fmt(to); return; }
+    const start = performance.now();
+    const dur = 1400;
+    const step = (now) => {
+      const k = Math.min(1, (now - start) / dur);
+      el.textContent = fmt(to * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  // Jornada: celular fixo que acompanha a etapa ativa.
+  function bindJourney() {
+    const steps = $$("#journeySteps .jstep");
+    const imgs = $$("#journeyScreens img");
+    const list = $("#journeySteps");
+    const clock = $("#journeyClock");
+    let current = -1;
+    const activate = (i) => {
+      if (i === current) return;
+      current = i;
+      steps.forEach((s, k) => {
+        s.classList.toggle("is-active", k === i);
+        s.classList.toggle("is-past", k < i);
+      });
+      imgs.forEach((img, k) => img.classList.toggle("is-active", k === i));
+      clock.textContent = steps[i].dataset.acc + " s";
+      list.style.setProperty("--jp", steps.length > 1 ? (i / (steps.length - 1)) * 100 + "%" : "0%");
+    };
+    steps.forEach((s, i) => $("button", s).addEventListener("click", () => activate(i)));
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => { if (en.isIntersecting) activate(Number(en.target.dataset.i)); });
+    }, { rootMargin: "-45% 0px -45% 0px" });
+    steps.forEach((s) => io.observe(s));
+    activate(0);
+  }
+
+  // Conceitos: filtro por tema e "saiba mais".
+  function bindConcepts() {
+    $("#conceptFilter").addEventListener("click", (e) => {
+      const b = e.target.closest(".cfilter");
+      if (!b) return;
+      transition(() => {
+        $$(".cfilter").forEach((x) => x.classList.toggle("is-active", x === b));
+        $$("#concepts .concept").forEach((c) => {
+          const show = b.dataset.cat === "todos" || c.dataset.cat === b.dataset.cat;
+          c.classList.toggle("is-hidden", !show);
+          if (show) c.classList.add("is-in");
+        });
+      });
+    });
+    $("#concepts").addEventListener("click", (e) => {
+      const b = e.target.closest(".concept__btn");
+      if (!b) return;
+      const card = b.closest(".concept");
+      const open = !card.classList.contains("is-open");
+      card.classList.toggle("is-open", open);
+      b.setAttribute("aria-expanded", String(open));
+      b.textContent = open ? "Menos" : "Saiba mais";
+    });
+  }
+
   function bindPage() {
-    // topo
+    // topo e barra de progresso
     const topbar = $("#topbar");
-    const onScroll = () => topbar.classList.toggle("is-scrolled", window.scrollY > 20);
+    const progress = $("#progress");
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        topbar.classList.toggle("is-scrolled", window.scrollY > 20);
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        progress.style.transform = `scaleX(${max > 0 ? window.scrollY / max : 0})`;
+        ticking = false;
+      });
+    };
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
+
+    // brilho que segue o cursor
+    document.addEventListener("pointermove", (e) => {
+      const card = e.target.closest && e.target.closest(".spot");
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      card.style.setProperty("--mx", e.clientX - r.left + "px");
+      card.style.setProperty("--my", e.clientY - r.top + "px");
+    }, { passive: true });
+
+    // atraso em cascata para itens irmãos que entram juntos
+    $$(".bento, .concepts, .contracts, .tech, .team, .kpis, .dash, .about, .road, .stats").forEach((group) => {
+      $$(":scope > .reveal, :scope > *", group).forEach((el, i) => el.style.setProperty("--d", Math.min(i, 8) * 0.07 + "s"));
+    });
+
+    // números que contam
+    const counter = new IntersectionObserver((entries) => {
+      entries.forEach((en) => { if (en.isIntersecting) { countUp(en.target); counter.unobserve(en.target); } });
+    }, { threshold: 0.6 });
+    $$("[data-count]").forEach((el) => counter.observe(el));
+
+    bindJourney();
+    bindConcepts();
 
     const menu = $("#menuBtn");
     const nav = $("#nav");
@@ -1209,20 +1327,20 @@
     }
 
     // abas do fluxograma
-    $$(".flow-tab").forEach((b) => b.addEventListener("click", () => {
+    $$(".flow-tab").forEach((b) => b.addEventListener("click", () => transition(() => {
       $$(".flow-tab").forEach((x) => { x.classList.toggle("is-active", x === b); x.setAttribute("aria-selected", String(x === b)); });
       $("#flow-compra").hidden = b.dataset.flow !== "compra";
       $("#flow-venda").hidden = b.dataset.flow !== "venda";
       $$("#flow-" + b.dataset.flow + ".reveal").forEach((el) => el.classList.add("is-in"));
-    }));
+    })));
 
     // abas do simulador
-    $$(".sim-tab").forEach((b) => b.addEventListener("click", () => {
+    $$(".sim-tab").forEach((b) => b.addEventListener("click", () => transition(() => {
       $$(".sim-tab").forEach((x) => { x.classList.toggle("is-active", x === b); x.setAttribute("aria-selected", String(x === b)); });
       $("#buyForm").hidden = b.dataset.tab !== "comprar";
       $("#sellForm").hidden = b.dataset.tab !== "vender";
       if (b.dataset.tab === "vender") renderSellPicker();
-    }));
+    })));
 
     // compra
     $("#assetPicker").addEventListener("click", (e) => {
