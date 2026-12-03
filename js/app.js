@@ -90,7 +90,7 @@
   }
 
   /** Espera o tempo de leitura da linha (ou o clique em "Próximo", no passo a passo). Pausável. */
-  async function readPause(html) {
+  async function readPause(html, factor = 1) {
     const chars = html.replace(/<[^>]+>/g, "").length;
     let elapsed = 0;
     for (;;) {
@@ -102,7 +102,7 @@
         updatePace();
         return;
       }
-      if (elapsed >= Math.min(s.max, s.base + chars * s.perChar)) return;
+      if (elapsed >= Math.min(s.max, s.base + chars * s.perChar) * factor) return;
       await sleep(100);
       if (!pace.paused) elapsed += 100;
     }
@@ -159,7 +159,32 @@
         li.innerHTML = `<span class="t">${fmtSec(t)}</span><span><span class="who who--${who}">${WHO[who]}</span> ${msg}</span>`;
         log.appendChild(li);
         log.scrollTop = log.scrollHeight;
+        moveActor(who, level);
         await readPause(msg);
+      });
+    }
+    /** Etapas da jornada mostradas na barra acima do celular. */
+    phases(labels) {
+      this.phaseIdx = -1;
+      this.phaseStart = this.t;
+      this.enqueue(() => renderPhases(labels));
+    }
+    phase(i) {
+      const prev = this.phaseIdx;
+      const dur = this.t - this.phaseStart;
+      this.phaseIdx = i;
+      this.phaseStart = this.t;
+      this.enqueue(() => setPhase(i, prev, dur));
+    }
+    endPhases(outcome) {
+      const dur = this.t - this.phaseStart;
+      this.enqueue(() => closePhases(outcome, dur));
+    }
+    /** Legenda em português simples, sem termos técnicos. */
+    say(text) {
+      this.enqueue(async () => {
+        setCaption(text);
+        await readPause(text, 0.5);
       });
     }
     screen(html) {
@@ -176,6 +201,62 @@
       return this.q;
     }
   }
+  // ---------- barra de etapas, legenda e mapa do sistema ----------
+  const BUY_PHASES = ["Entrar", "Escolher", "Valor", "Pagar", "Confirmação", "Recibo"];
+  const SELL_PHASES = ["Ler a frase", "Confirmar", "Rede", "Conferência", "Pix"];
+
+  function renderPhases(labels) {
+    $("#phases").innerHTML = labels.map((l, i) => `<li><span class="ph__n">${i + 1}</span><span class="ph__l">${l}</span><small class="ph__t"></small></li>`).join("");
+  }
+  function setPhase(i, prev, dur) {
+    const items = $$("#phases li");
+    if (prev >= 0 && items[prev]) $(".ph__t", items[prev]).textContent = dur >= 0.05 ? fmtSec(dur) : "";
+    // Enquanto o pedido não tem estado (antes da cobrança), o selo mostra a etapa.
+    const pill = $("#statePill");
+    if (items[i] && pill.classList.contains("is-run") && !/^[A-Z_]+$/.test(pill.textContent)) pill.textContent = $(".ph__l", items[i]).textContent;
+    items.forEach((li, k) => {
+      li.classList.toggle("is-done", k < i);
+      li.classList.toggle("is-now", k === i);
+    });
+  }
+  function closePhases(outcome, dur) {
+    const now = $("#phases li.is-now");
+    if (!now) return;
+    $(".ph__t", now).textContent = dur >= 0.05 ? fmtSec(dur) : "";
+    now.classList.remove("is-now");
+    now.classList.add(outcome === "ok" ? "is-done" : outcome === "warn" ? "is-warn" : "is-fail");
+  }
+  function setCaption(text) {
+    const p = $("#captionText");
+    p.classList.remove("is-in");
+    void p.offsetWidth; // reinicia a animação
+    p.textContent = text;
+    p.classList.add("is-in");
+  }
+  const ACTOR_OF = { app: "app", pix: "pix", api: "api", worker: "api", chain: "chain", ver: "ver" };
+  const ACTORS = ["app", "pix", "api", "chain", "ver"];
+  function moveActor(who, level) {
+    const key = ACTOR_OF[who] || "api";
+    const idx = ACTORS.indexOf(key);
+    const map = $("#actors");
+    map.style.setProperty("--ax", idx);
+    map.classList.add("is-live");
+    $$(".actor", map).forEach((a) => {
+      const on = a.dataset.who === key;
+      a.classList.toggle("is-on", on);
+      if (on) {
+        a.classList.add("is-used");
+        a.classList.toggle("is-bad", level === "bad");
+        a.classList.toggle("is-ok", level === "ok");
+      }
+    });
+  }
+  function resetActors() {
+    const map = $("#actors");
+    map.classList.remove("is-live");
+    $$(".actor", map).forEach((a) => a.classList.remove("is-on", "is-used", "is-bad", "is-ok"));
+  }
+
   const WHO = { app: "[celular]", pix: "[pix-sim]", api: "[api]", worker: "[worker]", chain: "[rede]", ver: "[verificador]" };
 
   // ---------- telas simuladas do app ----------
@@ -250,7 +331,10 @@
     const routeTxt = asset.route.join(" → ");
 
     // 1. Entrar
+    run.phases(BUY_PHASES);
+    run.phase(0);
     run.state("Entrando", "run");
+    run.say("A pessoa toca em “Já tenho conta” e olha para o celular. O Face ID libera a chave guardada no chip, e o sistema confere que é ela mesma. Nenhuma senha é digitada.");
     run.screen(UI.face("Entrar com Face ID", "Use o rosto para entrar na sua conta."));
     run.log("app", "Toque em \"Já tenho conta\" · cronômetro iniciado");
     run.log("app", "navigator.credentials.get() · passkey P-256 assina o desafio de uso único");
@@ -260,6 +344,10 @@
     op.timings.push({ label: "Entrar", seconds: run.t - t0 });
 
     // 2. Escolher
+    run.phase(1);
+    run.say(asset.kind === "fund"
+      ? "Ela escolhe a Cota Fundo Global, que aparece em destaque. As moedas vêm abaixo, em ordem alfabética e sem recomendação."
+      : `Ela escolhe ${asset.name}. As moedas aparecem em ordem alfabética, sem recomendação: o app explica e executa, não indica.`);
     t0 = run.t;
     run.screen(UI.list(asset));
     await run.wait(rnd(4, 6.5));
@@ -267,6 +355,8 @@
     op.timings.push({ label: "Escolher", seconds: run.t - t0 });
 
     // 3. Valor
+    run.phase(2);
+    run.say(`Ela digita ${fmtBrl(brl)} e já vê quanto vai receber. Se o preço piorar mais de 1% até o Pix cair, nada é comprado e o dinheiro volta.`);
     t0 = run.t;
     run.screen(UI.value(asset, q));
     run.log("api", `GET /quote → QuoterV2: ${fmtBrl(q.brlIn)} → ${esc(M.formatHolding(asset, q.amountOut))} (0,3% por troca)`);
@@ -275,6 +365,8 @@
     op.timings.push({ label: "Valor", seconds: run.t - t0 });
 
     // 4. Pagar
+    run.phase(3);
+    run.say("O sistema cria uma cobrança Pix de demonstração. Ela abre o banco simulado e paga, como faria com qualquer Pix.");
     t0 = run.t;
     op.txid = "DEMO" + C.randomAlnum(28);
     op.issuanceId = C.keccak256(op.txid);
@@ -299,6 +391,8 @@
     op.timings.push({ label: "Pagar", seconds: run.t - t0 });
 
     // 5. Webhook
+    run.phase(4);
+    run.say("O banco avisa que o Pix foi pago. Antes de acreditar, o sistema confere a assinatura do aviso, para ter certeza de que ele veio mesmo do banco.");
     t0 = run.t;
     run.screen(UI.progress(asset, 0));
     const ts = Math.floor(Date.now() / 1000);
@@ -311,6 +405,7 @@
 
     if (op.signature !== expectedSig) {
       op.deliveries = 1;
+      run.say("O aviso veio com uma assinatura falsa. O sistema recusa e nada muda: nenhuma cota é criada a partir de um aviso que não veio do banco.");
       run.log("api", "HMAC-SHA256(segredo, timestamp + \".\" + corpo) não confere → 401 · nenhum estado muda", "bad");
       audit("api", "WEBHOOK_REJECTED_401", op.id, { e2e: op.e2e, motivo: "assinatura inválida" });
       await run.wait(rnd(2, 3));
@@ -333,6 +428,7 @@
     const outcomes = await Promise.all(Array.from({ length: deliveries }, process));
     op.deliveries += deliveries;
     if (deliveries > 1) {
+      run.say("O mesmo aviso chegou 50 vezes ao mesmo tempo. Cada Pix tem um identificador único, então só a primeira entrega conta; as outras recebem a resposta já registrada.");
       run.log("pix", `${deliveries} entregas simultâneas do mesmo aviso`, "warn");
       run.log("api", `INSERT … ON CONFLICT (end_to_end_id) DO NOTHING → ${outcomes.filter((o) => o === "new").length} aceita, ${op.deduped} devolvem 200 com o estado já registrado`, "ok");
       audit("api", "WEBHOOK_DEDUPED", op.id, { e2e: op.e2e, entregas: deliveries, aceitas: 1 });
@@ -341,6 +437,7 @@
     }
 
     if (scenario === "vencido") {
+      run.say("O pagamento chegou depois do prazo de 10 minutos. O pedido vence e o dinheiro é devolvido. Nada é comprado.");
       setState("EXPIRED", "bad");
       run.log("api", "cobrança venceu há 60 s (validade de 600 s) → EXPIRED", "bad");
       run.log("pix", `estorno simulado: ${fmtBrl(paid)} devolvido à conta de origem`, "warn");
@@ -351,6 +448,7 @@
       return finish(op, run, "bad", "Pagamento após o vencimento: pedido EXPIRED, estorno simulado e 0 cotas.");
     }
     if (paid !== brl) {
+      run.say("O valor pago é diferente do valor da cobrança. Em vez de comprar um valor errado, o pedido é recusado e o dinheiro é devolvido.");
       setState("REJECTED", "bad");
       run.log("api", `valor recebido ${fmtBrl(paid)} ≠ cobrança ${fmtBrl(brl)} → REJECTED`, "bad");
       run.log("pix", `estorno simulado: ${fmtBrl(paid)} devolvido`, "warn");
@@ -362,18 +460,23 @@
     }
 
     setState("PAID");
+    run.say("Pagamento confirmado e gravado antes de qualquer outra coisa. Só agora a compra é enviada para a rede.");
     run.log("api", "UPDATE orders SET state='PAID' + INSERT INTO outbox (MINT) · COMMIT → 200");
     audit("api", "WEBHOOK_ACCEPTED", op.id, { e2e: op.e2e, txid: op.txid, valor: paid });
     await run.wait(rnd(0.2, 0.4));
 
     // 6. Emissão on-chain
     setState("ISSUING");
+    run.say(asset.kind === "fund"
+      ? "Numa única transação, o Pix vira real digital, é trocado por dólar digital e vira cota na conta dela. Se algo der errado no meio, nada acontece. O gás é pago por nós."
+      : `Numa única transação, o Pix vira real digital, é trocado por ${asset.name} e entregue na conta dela. Se algo der errado no meio, nada acontece. O gás é pago por nós.`);
     run.screen(UI.progress(asset, 1));
     run.log("worker", "outbox: job travado com FOR UPDATE SKIP LOCKED");
     run.log("worker", "OnRampRouter.issued(issuanceId)? false → envia a compra");
     op.txHash = C.keccak256(op.issuanceId + ":" + C.randomHex(8));
 
     if (scenario === "rede") {
+      run.say("A rede não respondeu. O pedido fica guardado e a pessoa vê “seu pagamento está garantido”. Quando a rede volta, o sistema confere se a compra já tinha acontecido antes de tentar de novo.");
       run.log("worker", "settleBuy enviado → nó da rede sem resposta (timeout de 20 s) · tentativa 1/5", "warn");
       run.screen(UI.progress(asset, 1, `<div class="ui-alert ui-alert--warn">Seu pagamento está garantido. ${asset.kind === "fund" ? "As cotas estão" : "A compra está"} a caminho.</div>`));
       audit("worker", "ISSUE_RETRY", op.id, { issuanceId: op.issuanceId, tentativa: 1 });
@@ -382,6 +485,7 @@
       run.log("worker", "reenvia com o MESMO issuanceId · tentativa 2/5");
     }
     if (scenario === "reinicio") {
+      run.say("O sistema caiu logo depois de enviar a compra. Ao voltar, ele pergunta à rede se aquele Pix já foi usado. Já foi, então não compra de novo.");
       run.log("chain", `settleBuy enviado · tx ${short(op.txHash)}`);
       run.log("worker", "processo encerrado antes da resposta (queda simulada)", "warn");
       await run.wait(rnd(3, 4.5));
@@ -389,6 +493,7 @@
       run.log("worker", "lê o evento Bought da transação já confirmada · nenhum reenvio");
     }
     if (scenario === "preco") {
+      run.say("O preço piorou mais de 1% antes da compra. A transação inteira é desfeita, nada é comprado e o dinheiro volta para a pessoa.");
       const worse = M.formatUnits((M.parseUnits(q.amountOut, asset.decimals) * 985n) / 1000n, asset.decimals);
       run.log("chain", `settleBuy · exactInput devolveria ${esc(M.formatHolding(asset, worse))} < minOut ${esc(M.formatHolding(asset, q.minOut))}`, "bad");
       run.log("chain", "revert: a transação inteira é desfeita (nem BRLx, nem troca, nem entrega)", "bad");
@@ -402,6 +507,7 @@
       return finish(op, run, "bad", "Proteção de preço acionada: a compra reverteu inteira, pedido REJECTED e estorno simulado.");
     }
     if (scenario === "naoelegivel") {
+      run.say("A rede recusou entregar para essa conta. O pedido vai para a revisão de uma pessoa da equipe, e a tela de sucesso nunca aparece.");
       run.log("chain", `revert NotEligible(${short(ACCOUNT)})`, "bad");
       run.log("worker", "erro definitivo (não adianta repetir) → NEEDS_REVIEW · alerta no painel do operador", "warn");
       await run.wait(rnd(1.5, 2.5));
@@ -432,16 +538,19 @@
     run.screen(UI.progress(asset, 2));
     await run.wait(0.3);
     addHolding(assetId, M.parseUnits(q.amountOut, asset.decimals));
+    run.phase(5);
     setState("RECEIPT_READY", "ok");
     run.log("api", "recibo gerado → RECEIPT_READY · só agora a tela de sucesso aparece", "ok");
     audit("api", "RECEIPT_READY", op.id, { valor: brl, quantidade: q.amountOut, ativo: asset.symbol });
     op.timings.push({ label: "Confirmação", seconds: Math.round((run.t - t0) * 10) / 10 });
     op.totalSeconds = run.t;
     run.screen(UI.receipt(op, asset));
+    run.say(`Pronto. O recibo mostra o que foi pago, o que foi recebido e onde conferir no registro público. Do primeiro toque ao recibo: ${fmtSec(run.t)}.`);
     run.log("app", `recibo na tela · cronômetro parado em ${fmtSec(run.t)}`, "ok");
 
     if (scenario === "repetido") {
       await run.wait(0.8);
+      run.say("O banco reenviou o mesmo aviso depois do recibo. Como aquele Pix já foi processado, nada é comprado de novo.");
       run.log("pix", "o banco reenvia o mesmo aviso (endToEndId igual)", "warn");
       const again = await process();
       op.deliveries += 1;
@@ -480,12 +589,17 @@
     };
     const setState = (s, kind) => { op.state = s; op.states.push(s); run.state(s, kind); };
 
+    run.phases(SELL_PHASES);
+    run.phase(0);
     run.state("Confirmando", "run");
     run.screen(UI.sellConfirm(prep.text));
+    run.say("O app escreve em português exatamente o que vai acontecer: quanto ela vende, o mínimo que recebe e até quando vale. Um resumo dessa frase vai junto da operação.");
     run.log("app", `frase gerada por renderSell() · textHash = keccak256(frase) = ${short(prep.textHash)}`);
     let t0 = run.t;
     await run.wait(rnd(1.5, 2.5));
+    run.phase(1);
     run.screen(UI.face("Confirmar com Face ID", "Autorize exatamente o que você leu."));
+    run.say("Ela confirma com o rosto. A chave do celular assina a operação inteira, com o resumo da frase dentro.");
     run.log("api", "monta a operação ERC-4337: approve + OffRampRouter.sell(…, textHash, deadline) e devolve o hash");
     run.log("app", "Face ID → a passkey assina o hash da operação inteira");
     await run.wait(rnd(1.5, 2.5));
@@ -494,12 +608,15 @@
     // Parâmetros que vão para a rede. No ataque, o servidor troca o mínimo e mantém o textHash da frase exibida.
     const onchainMin = tamper ? "0.01" : q.minBrl;
     if (tamper) {
+      run.say("Aqui simulamos um servidor desonesto: ele troca o mínimo para R$ 0,01, mas o resumo da frase que ela leu continua o mesmo.");
       run.log("api", "⚠ servidor malicioso troca minBrlOut para R$ 0,01 e mantém o textHash da frase exibida", "warn");
       audit("api", "TAMPER_ATTEMPT", op.id, { minExibido: q.minBrl, minEnviado: onchainMin });
     }
 
     t0 = run.t;
+    run.phase(2);
     setState("REQUESTED");
+    run.say("A conta dela na rede confere a assinatura e executa a venda. O gás é pago por nós.");
     run.screen(UI.sellProgress(1));
     run.log("api", "bundler: EntryPoint.handleOps (v0.6) · gás pago por nós · taxa zero");
     if (!state.deployed) {
@@ -529,6 +646,8 @@
       { id: "V7", title: "Valor e destino", detail: `R$ ${M.formatMoney(q.brl)} ≥ mínimo R$ ${M.formatMoney(onchainMin)} · conta Pix cadastrada`, ok: M.compareMoney(q.brl, onchainMin) >= 0 },
     ];
     op.checks = checks;
+    run.phase(3);
+    run.say("Antes de qualquer Pix sair, o verificador refaz a frase a partir do que aconteceu na rede e confere sete regras.");
     run.screen(UI.sellProgress(1));
     for (const c of checks) {
       await run.wait(0.1);
@@ -537,6 +656,7 @@
     op.timings.push({ label: "Rede + verificação", seconds: Math.round((run.t - t0) * 10) / 10 });
 
     if (checks.some((c) => !c.ok)) {
+      run.say("A frase refeita não bate com a que ela leu. A venda é cancelada e nenhum Pix sai.");
       setState("CANCELLED", "bad");
       run.log("ver", "cancel(requestId): o ativo volta para a conta da pessoa · nenhum Pix sai", "bad");
       audit("verifier", "SELL_CANCELLED", op.id, { requestId: op.requestId, regra: checks.filter((c) => !c.ok).map((c) => c.id) });
@@ -546,6 +666,8 @@
 
     t0 = run.t;
     state.requests.push(op.requestId);
+    run.phase(4);
+    run.say("Tudo confere. O Pix é enviado uma única vez para a conta cadastrada dela.");
     run.log("ver", `ordem de pagamento idempotente · chave ${CFG.rede.chainId}:${short(op.txHash, 8, 4)}:0`);
     await run.wait(rnd(0.4, 0.8));
     op.brl = q.brl;
@@ -559,6 +681,7 @@
   }
 
   async function finish(op, run, outcome, message, success) {
+    run.endPhases(outcome);
     await run.idle();
     op.outcome = outcome;
     op.message = message;
@@ -788,6 +911,8 @@
     // Em telas estreitas o painel de execução fica abaixo do formulário.
     if (window.innerWidth < 1100) $(".sim__run").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
     $("#log").classList.remove("is-done");
+    resetActors();
+    renderPhases($("#sellForm").hidden ? BUY_PHASES : SELL_PHASES);
     $("#log").innerHTML = "";
     $("#clock").textContent = "0,0 s";
     $("#result").hidden = true;
@@ -1461,6 +1586,13 @@
       $("#buyForm").hidden = b.dataset.tab !== "comprar";
       $("#sellForm").hidden = b.dataset.tab !== "vender";
       if (b.dataset.tab === "vender") renderSellPicker();
+      if (!running) {
+        renderPhases(b.dataset.tab === "vender" ? SELL_PHASES : BUY_PHASES);
+        resetActors();
+        setCaption(b.dataset.tab === "vender"
+          ? "Escolha o que vender e a quantidade. A frase de autorização aparece no formulário, e aqui você acompanha o caminho até o Pix de volta."
+          : "Escolha o ativo, o valor e um cenário, e toque em “Pagar com Pix e simular”. Aqui aparece, sem termos técnicos, o que está acontecendo a cada momento.");
+      }
     })));
 
     // compra
@@ -1546,6 +1678,7 @@
     renderContracts();
     bindPage();
     $("#simScreen").innerHTML = `<div class="ui-banner">Demonstração: dinheiro fictício, Pix simulado e rede de teste</div>${UI.face("Cota no Pix", "Escolha um ativo, um valor e um cenário. Depois toque em \"Pagar com Pix e simular\".")}`;
+    renderPhases(BUY_PHASES);
     await seed();
     renderAll();
   }
