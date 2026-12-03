@@ -359,8 +359,21 @@
 
           <div class="sim__run">
             <div class="run-head">
-              <div class="clock"><span class="clock__label">Cronômetro da jornada</span><span class="clock__value" id="clock">0,0 s</span><span class="clock__sub">simulado e acelerado, com base no tempo medido</span></div>
+              <div class="clock"><span class="clock__label">Cronômetro da jornada</span><span class="clock__value" id="clock">0,0 s</span><span class="clock__sub">tempo simulado da jornada · espaço pausa</span></div>
               <div class="state-pill" id="statePill">Aguardando</div>
+            </div>
+            <div class="pace" aria-label="Ritmo da simulação">
+              <div class="pace__speeds" id="speedTabs" role="group" aria-label="Velocidade">
+                <button type="button" data-speed="ler">Para ler</button>
+                <button type="button" data-speed="normal">Normal</button>
+                <button type="button" data-speed="rapido">Rápido</button>
+                <button type="button" data-speed="passo">Passo a passo</button>
+              </div>
+              <div class="pace__actions">
+                <button type="button" class="pace__btn pace__btn--next" id="nextStep" hidden>Próximo →</button>
+                <button type="button" class="pace__btn" id="pausePlay" aria-pressed="false">❚❚ Pausar</button>
+                <button type="button" class="pace__btn" id="skipEnd">Pular para o fim</button>
+              </div>
             </div>
             <div class="run-body">
               <div class="phone phone--sim" aria-live="polite">

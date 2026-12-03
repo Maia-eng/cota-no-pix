@@ -26,7 +26,6 @@
   const STORE_KEY = "cotanopix:v1";
   // Segredo público, só do simulador: mostra como o webhook DEMO é autenticado.
   const WEBHOOK_SECRET = "segredo-publico-do-simulador-demo";
-  const SIM_MS = reduceMotion ? 25 : 110; // ms reais por segundo simulado
   const EXPLORER = CFG.rede.explorer;
   const OFFRAMP = CFG.contratos.find((c) => c.nome === "OffRampRouter").endereco;
   const ACCOUNT = "0x" + C.keccak256("passkey:lina@example.com").slice(-40);
@@ -68,47 +67,113 @@
   // =========================================================
   // Execução (cronômetro, console e tela do celular)
   // =========================================================
+  // ---------- ritmo da simulação ----------
+  // clock: ms reais por segundo simulado. base/perChar/max: tempo de leitura de cada linha do log.
+  const SPEEDS = {
+    ler: { clock: 260, base: 1600, perChar: 34, max: 6500 },
+    normal: { clock: 150, base: 900, perChar: 18, max: 3600 },
+    rapido: { clock: 45, base: 200, perChar: 3, max: 700 },
+    passo: { clock: 150, step: true },
+  };
+  const pace = { speed: "normal", paused: false, skip: false, resumeWaiters: [], stepWaiter: null };
+  try { const s = localStorage.getItem("cotanopix:speed"); if (SPEEDS[s]) pace.speed = s; } catch (_) { /* ignora */ }
+
+  const untilResumed = () => (pace.paused ? new Promise((r) => pace.resumeWaiters.push(r)) : Promise.resolve());
+  function releaseWaiters() {
+    pace.resumeWaiters.splice(0).forEach((r) => r());
+    if (pace.stepWaiter) { const r = pace.stepWaiter; pace.stepWaiter = null; r(); }
+  }
+  function setPaused(p) {
+    pace.paused = p;
+    if (!p) pace.resumeWaiters.splice(0).forEach((r) => r());
+    updatePace();
+  }
+
+  /** Espera o tempo de leitura da linha (ou o clique em "Próximo", no passo a passo). Pausável. */
+  async function readPause(html) {
+    const chars = html.replace(/<[^>]+>/g, "").length;
+    let elapsed = 0;
+    for (;;) {
+      if (pace.skip) return;
+      await untilResumed();
+      const s = SPEEDS[pace.speed];
+      if (s.step) {
+        await new Promise((r) => { pace.stepWaiter = r; updatePace(); });
+        updatePace();
+        return;
+      }
+      if (elapsed >= Math.min(s.max, s.base + chars * s.perChar)) return;
+      await sleep(100);
+      if (!pace.paused) elapsed += 100;
+    }
+  }
+
+  /** Anima o cronômetro de `from` até `to` segundos simulados, respeitando pausa e velocidade. */
+  async function animateClock(from, to) {
+    const clock = $("#clock");
+    let sim = from;
+    let last = performance.now();
+    while (sim < to && !pace.skip) {
+      await new Promise((r) => requestAnimationFrame(r));
+      const now = performance.now();
+      const dt = now - last;
+      last = now;
+      if (pace.paused) continue;
+      sim = Math.min(to, sim + dt / SPEEDS[pace.speed].clock);
+      clock.textContent = fmtSec(sim);
+    }
+    clock.textContent = fmtSec(to);
+  }
+
+  /*
+   * Uma execução. log/screen/state/wait entram numa fila: o motor calcula tudo na hora,
+   * e a tela mostra uma coisa de cada vez, no ritmo escolhido.
+   */
   class Run {
     constructor(animated) {
       this.t = 0;
       this.animated = animated;
       this.events = [];
+      this.q = Promise.resolve();
     }
-    async wait(sec) {
+    enqueue(fn) {
+      if (!this.animated) return this.q;
+      this.q = this.q.then(fn);
+      return this.q;
+    }
+    wait(sec) {
       const from = this.t;
       this.t = Math.round((this.t + sec) * 10) / 10;
-      if (!this.animated) return;
-      const dur = sec * SIM_MS;
       const to = this.t;
-      const start = performance.now();
-      const clock = $("#clock");
-      await new Promise((resolve) => {
-        const step = (now) => {
-          const k = Math.min(1, (now - start) / dur);
-          clock.textContent = fmtSec(from + (to - from) * k);
-          if (k < 1) requestAnimationFrame(step); else resolve();
-        };
-        requestAnimationFrame(step);
-      });
+      return this.enqueue(() => animateClock(from, to));
     }
     log(who, msg, level = "") {
-      this.events.push({ t: this.t, who, msg, level });
-      if (!this.animated) return;
-      const li = document.createElement("li");
-      if (level) li.className = "log--" + level;
-      li.innerHTML = `<span class="t">${fmtSec(this.t)}</span><span><span class="who who--${who}">${WHO[who]}</span> ${msg}</span>`;
-      const log = $("#log");
-      log.appendChild(li);
-      log.scrollTop = log.scrollHeight;
+      const t = this.t;
+      this.events.push({ t, who, msg, level });
+      this.enqueue(async () => {
+        const log = $("#log");
+        const prev = $(".is-current", log);
+        if (prev) prev.classList.remove("is-current");
+        const li = document.createElement("li");
+        li.className = "is-current" + (level ? " log--" + level : "");
+        li.innerHTML = `<span class="t">${fmtSec(t)}</span><span><span class="who who--${who}">${WHO[who]}</span> ${msg}</span>`;
+        log.appendChild(li);
+        log.scrollTop = log.scrollHeight;
+        await readPause(msg);
+      });
     }
     screen(html) {
-      if (this.animated) $("#simScreen").innerHTML = `<div class="ui-banner">Demonstração: dinheiro fictício, Pix simulado e rede de teste</div>${html}`;
+      this.enqueue(() => { $("#simScreen").innerHTML = `<div class="ui-banner">Demonstração: dinheiro fictício, Pix simulado e rede de teste</div>${html}`; });
     }
     state(label, kind = "run") {
-      if (!this.animated) return;
-      const pill = $("#statePill");
-      pill.textContent = label;
-      pill.className = "state-pill is-" + kind;
+      this.enqueue(() => {
+        const pill = $("#statePill");
+        pill.textContent = label;
+        pill.className = "state-pill is-" + kind;
+      });
+    }
+    idle() {
+      return this.q;
     }
   }
   const WHO = { app: "[celular]", pix: "[pix-sim]", api: "[api]", worker: "[worker]", chain: "[rede]", ver: "[verificador]" };
@@ -494,6 +559,7 @@
   }
 
   async function finish(op, run, outcome, message, success) {
+    await run.idle();
     op.outcome = outcome;
     op.message = message;
     op.success = !!success;
@@ -663,11 +729,65 @@
       else el.disabled = el.dataset.wasDisabled === "1";
     });
     $$(".sim-tab").forEach((b) => (b.disabled = lock));
+    if (!lock) { $("#log").classList.add("is-done"); const c = $("#log .is-current"); if (c) c.classList.remove("is-current"); }
+    updatePace();
+  }
+
+  // ---------- controles de ritmo ----------
+  function updatePace() {
+    $$("#speedTabs button").forEach((b) => {
+      const on = b.dataset.speed === pace.speed;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    const pause = $("#pausePlay");
+    pause.disabled = !running;
+    pause.innerHTML = pace.paused ? "▶ Continuar" : "❚❚ Pausar";
+    pause.setAttribute("aria-pressed", String(pace.paused));
+    $("#skipEnd").disabled = !running;
+    const next = $("#nextStep");
+    next.hidden = !SPEEDS[pace.speed].step;
+    next.disabled = !running || !pace.stepWaiter;
+    $(".sim__run").classList.toggle("is-paused", running && pace.paused);
+  }
+
+  function bindPace() {
+    $("#speedTabs").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-speed]");
+      if (!b) return;
+      pace.speed = b.dataset.speed;
+      try { localStorage.setItem("cotanopix:speed", pace.speed); } catch (_) { /* ignora */ }
+      // Saindo do passo a passo, a linha que esperava o clique segue sozinha.
+      if (!SPEEDS[pace.speed].step && pace.stepWaiter) { const r = pace.stepWaiter; pace.stepWaiter = null; r(); }
+      updatePace();
+    });
+    $("#pausePlay").addEventListener("click", () => setPaused(!pace.paused));
+    $("#nextStep").addEventListener("click", () => {
+      if (pace.stepWaiter) { const r = pace.stepWaiter; pace.stepWaiter = null; r(); }
+      updatePace();
+    });
+    $("#skipEnd").addEventListener("click", () => {
+      pace.skip = true;
+      pace.paused = false;
+      releaseWaiters();
+      updatePace();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (!running || e.target.closest("input, select, textarea")) return;
+      if (e.key === " " && !SPEEDS[pace.speed].step) { e.preventDefault(); setPaused(!pace.paused); }
+      if ((e.key === "ArrowRight" || e.key === " ") && SPEEDS[pace.speed].step && pace.stepWaiter) { e.preventDefault(); $("#nextStep").click(); }
+    });
+    updatePace();
   }
 
   function resetRunView() {
+    pace.skip = false;
+    pace.paused = false;
+    pace.resumeWaiters = [];
+    pace.stepWaiter = null;
     // Em telas estreitas o painel de execução fica abaixo do formulário.
     if (window.innerWidth < 1100) $(".sim__run").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    $("#log").classList.remove("is-done");
     $("#log").innerHTML = "";
     $("#clock").textContent = "0,0 s";
     $("#result").hidden = true;
@@ -1279,6 +1399,7 @@
 
     bindJourney();
     bindConcepts();
+    bindPace();
 
     const menu = $("#menuBtn");
     const nav = $("#nav");
