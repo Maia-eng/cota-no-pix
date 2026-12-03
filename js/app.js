@@ -719,6 +719,7 @@
   let buyAsset = "cota-fundo-global";
   let sellAsset = null;
   let running = false;
+  let currentRun = null;
 
   function assetButton(a, selected, extra, disabled) {
     return `<button type="button" class="asset" role="radio" aria-checked="${selected}" data-asset="${a.id}" ${disabled ? "disabled" : ""}>
@@ -851,7 +852,6 @@
       if (lock) { el.dataset.wasDisabled = el.disabled ? "1" : ""; el.disabled = true; }
       else el.disabled = el.dataset.wasDisabled === "1";
     });
-    $$(".sim-tab").forEach((b) => (b.disabled = lock));
     if (!lock) { $("#log").classList.add("is-done"); const c = $("#log .is-current"); if (c) c.classList.remove("is-current"); }
     updatePace();
   }
@@ -926,13 +926,14 @@
     if (!brl) { $("#buyAmount").focus(); return; }
     lockForms(true);
     resetRunView();
-    try {
+    currentRun = (async () => { try {
       const op = await runBuy({ assetId: buyAsset, brl, scenario: $("#scenario").value }, new Run(true));
       showResult(op);
     } finally {
       lockForms(false);
       renderAll();
-    }
+    } })();
+    await currentRun;
   }
 
   async function startSell(e) {
@@ -942,13 +943,14 @@
     if (r.err) return;
     lockForms(true);
     resetRunView();
-    try {
+    currentRun = (async () => { try {
       const op = await runSell({ assetId: sellAsset, amount: r.amount, tamper: $("#tamper").checked }, new Run(true));
       showResult(op);
     } finally {
       lockForms(false);
       renderAll();
-    }
+    } })();
+    await currentRun;
   }
 
   // ---------- resultado detalhado ----------
@@ -1345,7 +1347,40 @@
   const CONCEPT_CATS = ["conta", "conta", "rede", "pix", "pix", "pix", "rede", "rede", "confianca", "rede", "confianca", "confianca", "confianca", "rede"];
   const CAT_LABEL = { conta: "Conta", pix: "Pix", rede: "Rede", confianca: "Confiança" };
 
+  // Comparativo: o nosso jeito × o jeito tradicional.
+  const VS = [
+    ["Facilidade", "Entra com o rosto. Nenhuma senha, nenhum app extra, nenhuma frase para decorar.", "Cadastro na corretora, depois outro app de carteira, uma senha em cada um e 12 palavras escritas num papel."],
+    ["Velocidade", "Do toque ao recibo em 37 s. A compra na rede leva cerca de 1 s.", "Depósito, ordem de compra e saque para a carteira: de minutos a horas, às vezes dias."],
+    ["A cota é sua", "A cota chega na conta dela na rede. Só a passkey dela autoriza mover.", "Na corretora ela vê um saldo, mas quem guarda e move é a instituição. Para ser dela, precisa sacar para uma carteira."],
+    ["Custo", "O gás é por nossa conta. Antes de pagar, ela vê quanto recebe e o mínimo garantido.", "Taxa de saque, taxa de rede e spread aparecem em telas diferentes, com nomes técnicos."],
+    ["Linguagem", "Nenhum termo técnico na jornada, e um teste automático confere isso a cada mudança.", "Seed phrase, gás, endereço 0x…, rede, assinatura: cada palavra é um ponto de abandono."],
+    ["Autorização", "Antes de vender, ela lê em português o que autoriza, e o sistema confere que a operação é exatamente essa.", "A carteira pede para “assinar” mensagens técnicas que quase ninguém consegue ler."],
+    ["Erro no caminho", "Um Pix repetido nunca compra duas vezes. Se o preço muda mais de 1%, nada é comprado e o dinheiro volta.", "Endereço ou rede errada no saque, e a moeda pode se perder para sempre."],
+    ["Golpe e site falso", "A passkey só funciona no endereço verdadeiro do app. Um site falso não consegue usá-la.", "Quem descobre as 12 palavras leva tudo, e sites falsos pedem justamente essas palavras."],
+    ["Perder o celular", "Com a sincronização do iCloud ou do Google ligada, a passkey volta no celular novo.", "Sem o papel com as 12 palavras, a carteira some junto com o celular."],
+  ];
+
+  function renderVs() {
+    $("#vsRows").innerHTML = VS.map(([crit, ours, theirs], i) => `
+      <div class="vs__row" style="--d:${Math.min(i, 8) * 0.05}s">
+        <span class="vs__crit">${esc(crit)}</span>
+        <div class="vs__cell vs__cell--ours"><span class="vs__mark vs__mark--ok" aria-label="Cota no Pix">✓</span><p>${esc(ours)}</p></div>
+        <div class="vs__cell vs__cell--theirs"><span class="vs__mark vs__mark--no" aria-label="Tradicional">✗</span><p>${esc(theirs)}</p></div>
+      </div>`).join("");
+  }
+
+  function bindRace() {
+    $$(".race li").forEach((li, i, all) => li.style.setProperty("--i", Array.from(li.parentNode.children).indexOf(li)));
+    const races = $$(".race");
+    const play = () => races.forEach((r) => { r.classList.remove("is-run"); void r.offsetWidth; r.classList.add("is-run"); });
+    new IntersectionObserver((entries, obs) => {
+      if (entries[0].isIntersecting) { play(); obs.disconnect(); }
+    }, { threshold: 0.4 }).observe($("#vs .vs__row--head"));
+    $("#raceAgain").addEventListener("click", play);
+  }
+
   function renderStatic() {
+    renderVs();
     $("#concepts").innerHTML = CONCEPTS.map(([ic, t, s, b], i) => {
       const cat = CONCEPT_CATS[i] || "rede";
       return `
@@ -1525,6 +1560,7 @@
     bindJourney();
     bindConcepts();
     bindPace();
+    bindRace();
 
     const menu = $("#menuBtn");
     const nav = $("#nav");
@@ -1542,7 +1578,7 @@
         if (en.isIntersecting) links.forEach((l) => l.classList.toggle("is-active", l.getAttribute("href") === "#" + en.target.id));
       });
     }, { rootMargin: "-45% 0px -50% 0px" });
-    ["como-funciona", "simulador", "dashboard", "historico", "transparencia", "sobre"].forEach((id) => spy.observe(document.getElementById(id)));
+    ["como-funciona", "comparativo", "simulador", "dashboard", "historico", "transparencia", "sobre"].forEach((id) => spy.observe(document.getElementById(id)));
 
     // reveal
     const rev = new IntersectionObserver((entries) => {
@@ -1581,7 +1617,18 @@
     })));
 
     // abas do simulador
-    $$(".sim-tab").forEach((b) => b.addEventListener("click", () => transition(() => {
+    // As abas respondem sempre. Durante uma execução, a atual é concluída na hora e depois a aba troca.
+    $$(".sim-tab").forEach((b) => b.addEventListener("click", async () => {
+      if (b.classList.contains("is-active")) return;
+      if (running && currentRun) {
+        pace.skip = true;
+        pace.paused = false;
+        releaseWaiters();
+        await currentRun.catch(() => {});
+      }
+      switchSimTab(b);
+    }));
+    const switchSimTab = (b) => transition(() => {
       $$(".sim-tab").forEach((x) => { x.classList.toggle("is-active", x === b); x.setAttribute("aria-selected", String(x === b)); });
       $("#buyForm").hidden = b.dataset.tab !== "comprar";
       $("#sellForm").hidden = b.dataset.tab !== "vender";
@@ -1593,7 +1640,7 @@
           ? "Escolha o que vender e a quantidade. A frase de autorização aparece no formulário, e aqui você acompanha o caminho até o Pix de volta."
           : "Escolha o ativo, o valor e um cenário, e toque em “Pagar com Pix e simular”. Aqui aparece, sem termos técnicos, o que está acontecendo a cada momento.");
       }
-    })));
+    });
 
     // compra
     $("#assetPicker").addEventListener("click", (e) => {

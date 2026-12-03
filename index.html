@@ -28,6 +28,7 @@
       </a>
       <nav class="nav" id="nav" aria-label="Seções">
         <a href="#como-funciona">Como funciona</a>
+        <a href="#comparativo">Comparativo</a>
         <a href="#simulador">Simulador</a>
         <a href="#dashboard">Dashboard</a>
         <a href="#historico">Histórico</a>
@@ -276,27 +277,75 @@
         </div>
         <div class="concepts" id="concepts"></div>
 
-        <div class="compare reveal">
-          <div class="compare__col">
-            <p class="kicker">Hoje, numa corretora</p>
-            <ol class="compare__list compare__list--bad"><li>Criar conta e fazer cadastro</li><li>Depositar reais</li><li>Negociar e converter</li><li>Criar uma carteira (outro cadastro)</li><li>Sacar e pagar taxa de rede</li><li>Guardar 12 palavras num papel</li></ol>
-            <p class="compare__res compare__res--bad">Minutos ou horas, vários apps. A pessoa desiste.</p>
-          </div>
-          <div class="compare__col compare__col--good">
-            <p class="kicker kicker--light">No Cota no Pix</p>
-            <ol class="compare__list"><li>Criar conta com o rosto</li><li>Escolher o ativo e o valor</li><li>Pagar um Pix</li></ol>
-            <p class="compare__res">Menos de 60 s e um app só. A cota fica na conta da pessoa, não na nossa.</p>
-          </div>
-        </div>
       </div>
     </section>
 
-    <!-- ===================== 02 · SIMULADOR ===================== -->
+    <!-- ===================== 02 · COMPARATIVO ===================== -->
+    <section class="sheet sheet--sand" id="comparativo">
+      <div class="container">
+        <header class="shead reveal">
+          <div>
+            <p class="kicker"><span class="num">02</span> O nosso jeito × o jeito tradicional</p>
+            <h2 class="title">Mesmo objetivo, <em>caminhos muito diferentes</em></h2>
+          </div>
+          <p class="lead">Quem quer investir em dólar ou em cripto hoje passa por uma corretora e, para a moeda ser sua, por uma carteira com 12 palavras. Veja, lado a lado, o que muda.</p>
+        </header>
+
+        <div class="vs reveal" id="vs">
+          <!-- cabeçalho das duas metades -->
+          <div class="vs__row vs__row--head">
+            <div class="vs__cell vs__cell--ours">
+              <p class="vs__tag"><span class="vs__logo" aria-hidden="true"><svg viewBox="0 0 88 88"><rect width="88" height="88" rx="24" fill="#8c5a3c"/><g stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M56.2 33.1 A20.8 20.8 0 1 0 56.2 59.8"/><path d="M49 49 L68 29 M56.5 29 L68 29 L68 40.5"/></g></svg></span>O nosso jeito</p>
+              <h3>Cota no Pix</h3>
+              <div class="race race--ours" aria-label="3 passos, pronto em 37 segundos">
+                <ol><li>Rosto</li><li>Valor</li><li>Pix</li></ol>
+                <p class="race__end race__end--ok">✓ Pronto em 37 s</p>
+              </div>
+              <div class="vs__score">
+                <div><b><span data-count="3">3</span></b><small>passos</small></div>
+                <div><b><span data-count="37">37</span> s</b><small>do toque ao recibo</small></div>
+                <div><b><span data-count="0">0</span></b><small>palavras para guardar</small></div>
+              </div>
+            </div>
+            <div class="vs__cell vs__cell--theirs">
+              <p class="vs__tag">O jeito tradicional</p>
+              <h3>Corretora + carteira</h3>
+              <div class="race race--theirs" aria-label="6 passos, a pessoa desiste no meio">
+                <ol><li>Cadastro</li><li>Depósito</li><li>Negociar</li><li>Carteira</li><li>Saque</li><li>12 palavras</li></ol>
+                <p class="race__end race__end--bad">✗ A pessoa desiste no meio</p>
+              </div>
+              <div class="vs__score">
+                <div><b><span data-count="6">6</span></b><small>passos</small></div>
+                <div><b>min a h</b><small>e vários apps</small></div>
+                <div><b><span data-count="12">12</span></b><small>palavras num papel</small></div>
+              </div>
+            </div>
+            <span class="vs__badge" aria-hidden="true">VS</span>
+          </div>
+
+          <div id="vsRows"></div>
+
+          <div class="vs__row vs__row--foot">
+            <div class="vs__cell vs__cell--ours">
+              <p>Um Pix, uma cota que é dela, sem nenhum termo técnico.</p>
+              <a class="btn btn--primary" href="#simulador">Ver o nosso jeito funcionando <span class="btn__arrow" aria-hidden="true">→</span></a>
+            </div>
+            <div class="vs__cell vs__cell--theirs">
+              <p>Cada termo técnico na tela é um ponto de abandono. O cliente típico, de 55 anos, para no primeiro passo.</p>
+              <button class="btn btn--outline" type="button" id="raceAgain">↻ Ver a corrida de novo</button>
+            </div>
+          </div>
+        </div>
+        <p class="vs__note">O tempo de 37 s foi medido no navegador, na rede de teste, do toque em "Criar conta" ao recibo. A coluna tradicional descreve o caminho típico por corretora e carteira própria, sem citar nenhuma empresa.</p>
+      </div>
+    </section>
+
+    <!-- ===================== 03 · SIMULADOR ===================== -->
     <section class="sheet sheet--ink" id="simulador">
       <div class="container">
         <header class="shead shead--light reveal">
           <div>
-            <p class="kicker kicker--light"><span class="num">02</span> Simulador</p>
+            <p class="kicker kicker--light"><span class="num">03</span> Simulador</p>
             <h2 class="title title--light">Faça uma operação e veja <em>cada etapa por dentro</em></h2>
           </div>
           <p class="lead lead--light">Roda no seu navegador com a cotação do app (0,3% por troca e proteção de 1%), a assinatura HMAC do webhook, o <code>issuanceId = keccak256(txid)</code> e a frase de venda do <code>renderSell()</code>. Valores fictícios; nada vai para a rede.</p>
@@ -406,12 +455,12 @@
       </div>
     </section>
 
-    <!-- ===================== 03 · DASHBOARD ===================== -->
+    <!-- ===================== 04 · DASHBOARD ===================== -->
     <section class="sheet sheet--light" id="dashboard">
       <div class="container">
         <header class="shead reveal">
           <div>
-            <p class="kicker"><span class="num">03</span> Dashboard</p>
+            <p class="kicker"><span class="num">04</span> Dashboard</p>
             <h2 class="title">Resumo da sua <em>demonstração</em></h2>
           </div>
           <div class="shead__side">
@@ -443,12 +492,12 @@
       </div>
     </section>
 
-    <!-- ===================== 04 · HISTÓRICO ===================== -->
+    <!-- ===================== 05 · HISTÓRICO ===================== -->
     <section class="sheet sheet--sand" id="historico">
       <div class="container">
         <header class="shead reveal">
           <div>
-            <p class="kicker"><span class="num">04</span> Histórico de operações</p>
+            <p class="kicker"><span class="num">05</span> Histórico de operações</p>
             <h2 class="title">Tudo o que foi feito, com <em>data, valor e estado</em></h2>
           </div>
           <div class="shead__side">
@@ -471,12 +520,12 @@
       </div>
     </section>
 
-    <!-- ===================== 05 · TRANSPARÊNCIA ===================== -->
+    <!-- ===================== 06 · TRANSPARÊNCIA ===================== -->
     <section class="sheet sheet--light" id="transparencia">
       <div class="container">
         <header class="shead reveal">
           <div>
-            <p class="kicker"><span class="num">05</span> Blockchain e transparência</p>
+            <p class="kicker"><span class="num">06</span> Blockchain e transparência</p>
             <h2 class="title">Qualquer pessoa confere. <em>Ninguém precisa confiar</em> só na nossa palavra.</h2>
           </div>
           <p class="lead">Os contratos abaixo estão implantados de verdade na Base Sepolia e abrem no explorador público. As operações do simulador ficam só no seu navegador e aparecem marcadas como simuladas.</p>
@@ -510,12 +559,12 @@
       </div>
     </section>
 
-    <!-- ===================== 06 · SOBRE ===================== -->
+    <!-- ===================== 07 · SOBRE ===================== -->
     <section class="sheet sheet--sand" id="sobre">
       <div class="container">
         <header class="shead reveal">
           <div>
-            <p class="kicker"><span class="num">06</span> Sobre o projeto</p>
+            <p class="kicker"><span class="num">07</span> Sobre o projeto</p>
             <h2 class="title">Uma camada que o banco coloca <em>dentro do app que você já usa</em></h2>
           </div>
         </header>
