@@ -6,14 +6,15 @@ Site estático (HTML, CSS e JavaScript puro, sem build) que apresenta a soluçã
 
 ## Seções
 
-1. **Início**: proposta, botões de ação, destaque da operação em 60 s (orçamento por etapa e tempos medidos) e vídeo pitch.
-2. **Como funciona**: os três pilares (chave, conversão, confiança), etapas com as telas reais do app, fluxograma da compra e da venda, máquina de estados e glossário dos conceitos.
-3. **Simulador**: compra com Pix em 10 cenários do Modo Caos e venda com frase de autorização em português, com cronômetro, tela do celular, log "por trás da tela" e resultado detalhado.
-4. **Dashboard**: indicadores, carteira por ativo, tempo de cada jornada, tempo médio por etapa e situação atual.
-5. **Histórico**: lista filtrável com detalhes de cada operação e exportação em JSON.
-6. **Transparência**: contratos reais na Base Sepolia (links para o Basescan), registros das transações simuladas e trilha de auditoria encadeada por hash, com verificação de integridade e simulação de adulteração.
-7. **Sobre**: objetivo, problema, comparação com apps custodiais, tecnologias, caminho para produção e equipe.
-8. **Rodapé**: contato, GitHub, documentação e avisos legais.
+- **Início**: proposta, botões de ação, destaque da operação em 60 s (orçamento por etapa e tempos medidos) e vídeo pitch.
+- **01 · Como funciona**: os três pilares (chave, conversão, confiança), jornada com o celular fixo que troca de tela ao rolar, fluxograma da compra e da venda, estados do pedido e conceitos filtráveis por tema.
+- **02 · Comparativo**: tela dividida ao meio, o nosso jeito × o jeito tradicional (corretora + carteira), com a "corrida" de passos, placar e 9 critérios (facilidade, velocidade, a cota é sua, custo, linguagem, autorização, erro no caminho, golpe, perder o celular).
+- **03 · Simulador**: compra com Pix em 10 cenários do Modo Caos e venda (normal ou com ataque simulado). Mostra cronômetro, barra de etapas, mapa do sistema, legenda "Em português simples", log técnico e resultado detalhado. Velocidades "Para ler", "Normal", "Rápido" e "Passo a passo", com pausa (barra de espaço) e "Pular para o fim".
+- **04 · Dashboard**: indicadores, carteira por ativo, tempo de cada jornada, tempo médio por etapa e situação atual.
+- **05 · Histórico**: lista filtrável com detalhes de cada operação e exportação em JSON.
+- **06 · Transparência**: contratos reais na Base Sepolia (links para o Basescan), registros das transações simuladas e trilha de auditoria encadeada por hash, com verificação de integridade e simulação de adulteração.
+- **07 · Sobre**: objetivo, problema, comparação com apps custodiais, tecnologias, caminho para produção e equipe.
+- **Rodapé**: contato, GitHub, documentação e avisos legais.
 
 ## Antes de publicar
 
