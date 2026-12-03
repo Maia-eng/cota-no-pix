@@ -423,6 +423,19 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .intent p { margin: 0; }
 .intent__label { font-size: .78rem; color: var(--muted); margin-bottom: 6px !important; }
 #intentHash { color: var(--ink-muted); word-break: break-all; margin: 10px 0 12px; }
+.mode { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mode__opt { position: relative; display: block; cursor: pointer; }
+.mode__opt input { position: absolute; opacity: 0; pointer-events: none; }
+.mode__opt span { display: block; height: 100%; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, .025); border: 1px solid var(--ink-border); transition: border-color .25s, background .25s; }
+.mode__opt b { display: block; font-size: .9rem; }
+.mode__opt small { display: block; font-size: .76rem; color: var(--ink-muted); line-height: 1.4; margin-top: 3px; }
+.mode__opt:hover span { border-color: rgba(255, 255, 255, .2); }
+.mode__opt--ok input:checked + span { border-color: rgba(127, 196, 151, .6); background: rgba(127, 196, 151, .08); }
+.mode__opt--ok input:checked + span b { color: #a8ddb8; }
+.mode__opt--bad input:checked + span { border-color: rgba(240, 138, 122, .65); background: rgba(240, 138, 122, .09); }
+.mode__opt--bad input:checked + span b { color: #f6b3a8; }
+.mode__opt input:focus-visible + span { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+#runSell.is-attack { background: linear-gradient(180deg, #b04a3a, #8a3226); box-shadow: 0 10px 30px -10px rgba(176, 74, 58, .8); }
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: .84rem; color: #cbc1b6; cursor: pointer; }
 .check input { margin-top: 3px; accent-color: var(--accent); width: 17px; height: 17px; }
 

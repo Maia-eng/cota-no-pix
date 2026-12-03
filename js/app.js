@@ -846,6 +846,13 @@
     btn.disabled = running;
   }
 
+  function updateSellMode() {
+    const attack = $("#tamper").checked;
+    const btn = $("#runSell");
+    btn.classList.toggle("is-attack", attack);
+    btn.textContent = attack ? "Confirmar com Face ID (com ataque)" : "Confirmar com Face ID";
+  }
+
   function lockForms(lock) {
     running = lock;
     $$("#buyForm button, #buyForm input, #buyForm select, #sellForm button, #sellForm input").forEach((el) => {
@@ -947,6 +954,9 @@
       const op = await runSell({ assetId: sellAsset, amount: r.amount, tamper: $("#tamper").checked }, new Run(true));
       showResult(op);
     } finally {
+      // O ataque é para uma demonstração de cada vez: a próxima venda volta a ser normal.
+      $("#sellNormal").checked = true;
+      updateSellMode();
       lockForms(false);
       renderAll();
     } })();
@@ -1198,7 +1208,7 @@
       const val = o.type === "compra" ? fmtBrl(o.brl) : o.success ? fmtBrl(o.brl) : "—";
       return `<tr>
         <td>${fmtDate(o.createdAt)}</td>
-        <td><b>${o.id}</b>${o.exemplo ? ' <span class="tag">exemplo</span>' : ""}</td>
+        <td><b>${o.id}</b>${o.exemplo ? ' <span class="tag">exemplo</span>' : ""}${o.scenario === "frase-adulterada" ? ' <span class="tag tag--bad">ataque simulado</span>' : o.type === "compra" && o.scenario && o.scenario !== "normal" ? ` <span class="tag">${esc(scenarioOf(o.scenario).label)}</span>` : ""}</td>
         <td>${o.type === "compra" ? "Compra" : "Venda"}</td>
         <td>${esc(a.name)}</td>
         <td class="num">${val}</td>
@@ -1673,6 +1683,11 @@
       if (b && !running) setSellFraction(Number(b.dataset.p));
     });
     $("#sellAmount").addEventListener("input", renderSellIntent);
+    $$('input[name="sellMode"]').forEach((r) => r.addEventListener("change", updateSellMode));
+    // Sempre começa em "Venda normal", mesmo que o navegador tente restaurar a escolha anterior.
+    window.addEventListener("pageshow", () => { $("#sellNormal").checked = true; updateSellMode(); });
+    $("#sellNormal").checked = true;
+    updateSellMode();
     $("#sellForm").addEventListener("submit", startSell);
 
     // histórico

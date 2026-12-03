@@ -400,7 +400,13 @@
                 <legend><span class="step-dot">3</span> Frase de autorização</legend>
                 <div class="intent" id="intentBox"><p class="intent__label">Frase de autorização</p><p id="intentText">—</p></div>
                 <p class="mono small" id="intentHash"></p>
-                <label class="check"><input type="checkbox" id="tamper" /> <span>Simular ataque: o servidor troca o mínimo da venda por R$ 0,01 antes de enviar a operação</span></label>
+              </fieldset>
+              <fieldset>
+                <legend><span class="step-dot">4</span> Cenário</legend>
+                <div class="mode" role="radiogroup" aria-label="Cenário da venda">
+                  <label class="mode__opt mode__opt--ok"><input type="radio" name="sellMode" value="normal" id="sellNormal" checked autocomplete="off" /><span><b>Venda normal</b><small>Tudo confere e o Pix volta.</small></span></label>
+                  <label class="mode__opt mode__opt--bad"><input type="radio" name="sellMode" value="ataque" id="tamper" autocomplete="off" /><span><b>Simular ataque</b><small>O servidor troca o mínimo por R$ 0,01. A venda deve ser cancelada.</small></span></label>
+                </div>
               </fieldset>
               <button class="btn btn--primary btn--block btn--lg" type="submit" id="runSell">Confirmar com Face ID</button>
             </form>
